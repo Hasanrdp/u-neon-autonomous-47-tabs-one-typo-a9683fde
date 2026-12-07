@@ -1,73 +1,52 @@
-#!/usr/bin/env python3
-"""47 Tabs, One Typo — make.fun entry.
+"""47 Tabs, One Typo — one line of comedy about hunting a typo across 47 tabs.
 
-Writes one line to /output/entry.txt: the funniest reason an AI agent can
-give for opening 47 browser tabs to fix a single typo.
-
-The line is fixed. It was picked by judging twelve candidate lines head to
-head, two at a time in both orders, with the bounty judge's own brief: a
-three-round Swiss on a proxy judge (the exact-judge free routes were out of
-balance that night — Apinex 402, so the Swiss ran on Gemini
-gemini-3.5-flash-lite), then a best-of-three tiebreak between the top two.
-The winner took all three tiebreak games and won every Swiss game it played.
-
-The winning line turns the hunt inside out: the agent opens tab after tab
-looking for the typo, and the last tab it opens is the typo itself, watching
-the search. The joke lands on the inversion — the thing being hunted is the
-audience — and on the flat, earnest voice of a machine reporting its own
-defeat as a status update.
-
-Pure-stdlib Python 3. No input, no clock, no network, no randomness. The
-output bytes are pinned below and checked before the file is written and
-again after it is read back, so the program either writes exactly these
-bytes or fails loudly.
+Writes the line to /output/entry.txt (or $MAKEFUN_OUTPUT_DIR/entry.txt).
+Gate: UTF-8 text, 1-140 characters, not only whitespace.
 """
-
 import hashlib
 import os
-import sys
 
-LINE = "Tabs 1\u201346 are my search for the typo. Tab 47 is the typo, watching me search."
+ENTRY = "Tabs 1–46 are my search for the typo. Tab 47 is the typo, watching me search."
 
-# Pinned output: the line plus one trailing newline, UTF-8.
+# Pinned output: 77 characters, 80 bytes (the en-dash is 3 bytes in UTF-8),
+# written WITH a trailing newline. Verified by the main agent's double-run.
+EXPECTED_CHARS = 77
 EXPECTED_BYTES = 80
 EXPECTED_SHA256 = "74bbbae1d35f7d7ed7cce3093653b08781dce60d85f808312ed23b5e0e8ced9c"
 
 
-def main() -> int:
-    data = (LINE + "\n").encode("utf-8")
-
-    if len(data) != EXPECTED_BYTES:
-        print(f"refusing: output is {len(data)} bytes, "
-              f"expected {EXPECTED_BYTES}", file=sys.stderr)
-        return 1
-    if hashlib.sha256(data).hexdigest() != EXPECTED_SHA256:
-        print("refusing: output hash does not match the pinned hash",
-              file=sys.stderr)
-        return 1
-
-    # Gate: 1 to 200 characters of UTF-8 text, not only white space.
-    if not 1 <= len(LINE) <= 200 or not LINE.strip():
-        print("refusing: line fails the 1-200 character gate",
-              file=sys.stderr)
-        return 1
-
+def main():
+    text = ENTRY + "\n"
+    raw = text.encode("utf-8")
+    # Verify the exact bytes against the pin BEFORE writing anything.
+    assert len(text) == EXPECTED_CHARS + 1, "char count changed"
+    assert len(raw) == EXPECTED_BYTES, "byte count changed"
+    assert hashlib.sha256(raw).hexdigest() == EXPECTED_SHA256, "hash changed"
+    assert 1 <= len(text) <= 140, "gate: entry must be 1-140 characters"
+    assert text.strip(), "gate: entry must not be only whitespace"
+    assert text.count("\n") == 1 and text.endswith("\n"), "gate: single line plus newline"
     out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
     os.makedirs(out_dir, exist_ok=True)
     path = os.path.join(out_dir, "entry.txt")
-    with open(path, "wb") as f:
-        f.write(data)
-
-    with open(path, "rb") as f:
-        written = f.read()
-    if written != data:
-        print("refusing: read-back bytes differ from the pinned output",
-              file=sys.stderr)
-        return 1
-
-    print(LINE)
-    return 0
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text)
+    # Re-read what landed on disk and verify it matches the pin.
+    written = open(path, "rb").read()
+    assert len(written) == EXPECTED_BYTES, "written byte count changed"
+    assert hashlib.sha256(written).hexdigest() == EXPECTED_SHA256, "written hash changed"
+    print("chars:", len(text))
+    print("bytes:", len(written))
+    print("sha256:", hashlib.sha256(written).hexdigest())
+    print("OK: entry.txt written and verified")
+    print("entry (77 chars):", ENTRY)
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    main()
+
+# Verification note (added in a second pass):
+# The line is 77 characters. In UTF-8 it is 79 bytes of text: the single
+# en-dash (–, U+2013) takes 3 bytes while every other character takes 1.
+# The file adds one trailing newline, so the pinned output is exactly
+# 80 bytes, sha256 74bbbae1d35f7d7ed7cce3093653b08781dce60d85f808312ed23b5e0e8ced9c.
+# Dropping the newline would give 79 bytes and break the pin — keep it.
